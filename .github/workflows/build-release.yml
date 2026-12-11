@@ -1,0 +1,48 @@
+name: Build and publish Nexus Deck 1.2.0
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".build/Nexus_Deck_1.2.0.py.gz.b64"
+      - ".github/workflows/build-release.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Restore Python source
+        shell: pwsh
+        run: |
+          python -c "import base64,gzip,pathlib; pathlib.Path('Nexus_Deck_1.2.0.py').write_bytes(gzip.decompress(base64.b64decode(pathlib.Path('.build/Nexus_Deck_1.2.0.py.gz.b64').read_text())))"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install customtkinter psutil keyboard pyperclip pyinstaller
+
+      - name: Build EXE
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Nexus.Deck Nexus_Deck_1.2.0.py
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.2.0
+          name: Nexus Deck 1.2.0
+          target_commitish: main
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            dist/Nexus.Deck.exe
+            Nexus_Deck_1.2.0.py
