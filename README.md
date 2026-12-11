@@ -8,15 +8,14 @@
 - Standalone Windows executable
 
 ## Download
-Download the latest version from the [Releases](https://github.com/pavegglvolkovskyi-jpg/Nexus-Deck/releases) page.
+[Download Nexus Deck for Windows](https://github.com/pavegglvolkovskyi-jpg/Nexus-Deck/releases/download/v1.0.0/Nexus.Deck.exe) or visit the [Releases](https://github.com/pavegglvolkovskyi-jpg/Nexus-Deck/releases) page for other versions.
 
 ## System requirements
 - Windows 10 or Windows 11
 - 64-bit Windows (x64)
 
 ## Installation
-1. Open the [Releases](https://github.com/pavegglvolkovskyi-jpg/Nexus-Deck/releases) page.
-2. Download `Nexus Deck.exe` from the latest release.
-3. Run the downloaded application.
+1. Download `Nexus.Deck.exe`.
+2. Run the downloaded application.
 
 **Platform:** Windows · **Architecture:** x64 · **Format:** EXE
