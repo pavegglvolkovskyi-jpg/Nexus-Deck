@@ -1,11 +1,11 @@
-name: Build and publish Nexus Deck 1.2.2
+name: Build and publish Nexus Deck 1.2.3
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - "Nexus_Deck_1.2.2.py"
+      - "Nexus_Deck_1.2.3.py"
       - ".github/workflows/build-release.yml"
 
 permissions:
@@ -29,16 +29,16 @@ jobs:
           pip install customtkinter psutil keyboard pyperclip pyinstaller
 
       - name: Build EXE
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name Nexus.Deck Nexus_Deck_1.2.2.py
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name Nexus.Deck Nexus_Deck_1.2.3.py
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.2
-          name: Nexus Deck 1.2.2
+          tag_name: v1.2.3
+          name: Nexus Deck 1.2.3
           target_commitish: main
           generate_release_notes: true
           make_latest: true
           files: |
             dist/Nexus.Deck.exe
-            Nexus_Deck_1.2.2.py
+            Nexus_Deck_1.2.3.py
