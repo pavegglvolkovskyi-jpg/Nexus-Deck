@@ -1,11 +1,12 @@
-name: Build and publish Nexus Deck 1.2.3
+name: Build and publish Nexus Deck 1.2.4
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - "Nexus_Deck_1.2.3.py"
+      - "Nexus_Deck_1.2.4.py"
+      - ".build/nexus_deck_icon.svg"
       - ".github/workflows/build-release.yml"
 
 permissions:
@@ -26,19 +27,25 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install customtkinter psutil keyboard pyperclip pyinstaller
+          pip install customtkinter psutil keyboard pyperclip pyinstaller pillow cairosvg
+
+      - name: Create application icon
+        run: |
+          python -c "import cairosvg; cairosvg.svg2png(url='.build/nexus_deck_icon.svg', write_to='.build/nexus_deck_icon.png', output_width=256, output_height=256)"
+          python -c "from PIL import Image; Image.open('.build/nexus_deck_icon.png').save('.build/nexus_deck.ico', format='ICO', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
 
       - name: Build EXE
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name Nexus.Deck Nexus_Deck_1.2.3.py
+        run: pyinstaller --noconfirm --clean --onefile --windowed --icon=.build/nexus_deck.ico --name Nexus.Deck Nexus_Deck_1.2.4.py
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.3
-          name: Nexus Deck 1.2.3
+          tag_name: v1.2.4
+          name: Nexus Deck 1.2.4
           target_commitish: main
           generate_release_notes: true
           make_latest: true
           files: |
             dist/Nexus.Deck.exe
-            Nexus_Deck_1.2.3.py
+            Nexus_Deck_1.2.4.py
+            .build/nexus_deck_icon.ico
