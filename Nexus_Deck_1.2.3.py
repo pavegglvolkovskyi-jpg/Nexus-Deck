@@ -1001,8 +1001,11 @@ catch {
                 except OSError:
                     pass
                 message = str(error)
-                self.after(0, lambda m=message: self.upd_status_lbl.configure(text=f"Ошибка обновления: {m}"))
-                self.after(0, lambda: self.install_upd_btn.configure(state="normal"))
+                self.after(0, lambda m=message: self._set_update_status(f"Ошибка обновления: {m}"))
+                def restore_update_button():
+                    if hasattr(self, "install_upd_btn") and self.install_upd_btn.winfo_exists():
+                        self.install_upd_btn.configure(state="normal")
+                self.after(0, restore_update_button)
 
         threading.Thread(target=worker, daemon=True).start()
 
