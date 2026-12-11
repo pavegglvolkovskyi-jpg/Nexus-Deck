@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#11152e"/><stop offset=".52" stop-color="#172c62"/><stop offset="1" stop-color="#35165f"/></linearGradient>
+ <linearGradient id="n" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset=".48" stop-color="#b8f4ff"/><stop offset="1" stop-color="#6b8cff"/></linearGradient>
+ <linearGradient id="orbit" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#19d7ff"/><stop offset=".55" stop-color="#557aff"/><stop offset="1" stop-color="#d05cff"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="13" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#315cba"/><stop offset="1" stop-color="#562c94"/></linearGradient>
+</defs>
+<rect x="12" y="12" width="488" height="488" rx="112" fill="url(#bg)"/>
+<rect x="16" y="16" width="480" height="480" rx="108" fill="none" stroke="#8dbaff" stroke-opacity=".35" stroke-width="5"/>
+<path d="M92 327 C120 104 385 67 425 203 C455 307 291 422 127 391" fill="none" stroke="url(#orbit)" stroke-width="20" stroke-linecap="round" opacity=".9" filter="url(#glow)"/>
+<path d="M140 109 L219 109 L342 268 L342 109 L414 109 L414 350 L336 350 L212 190 L212 350 L140 350 Z" fill="url(#n)" filter="url(#glow)"/>
+<g transform="translate(155 372)">
+ <rect width="86" height="86" rx="22" fill="url(#tile)" stroke="#8bdcff" stroke-opacity=".65" stroke-width="3"/>
+ <rect x="116" width="86" height="86" rx="22" fill="url(#tile)" stroke="#b08aff" stroke-opacity=".65" stroke-width="3"/>
+ <rect x="232" width="86" height="86" rx="22" fill="url(#tile)" stroke="#8bdcff" stroke-opacity=".65" stroke-width="3"/>
+ <rect x="116" y="-105" width="86" height="86" rx="22" fill="url(#tile)" stroke="#b08aff" stroke-opacity=".65" stroke-width="3"/>
+ <path d="M27 28h32v32H27z M27 17h32 M43 17v43" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+ <path d="M159 20l-18 29h17l-4 20 24-34h-18l5-15z" fill="#fff"/>
+ <path d="M260 27h30v30h-30z M275 17v10 M275 57v10 M250 42h10 M290 42h10" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+ <path d="M140 -78h38 M140 -60h38 M140 -42h38" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+</g>
+</svg>
