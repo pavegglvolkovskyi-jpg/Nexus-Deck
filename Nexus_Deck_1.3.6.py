@@ -37,7 +37,7 @@ def _ensure_user_install():
         ps = os.path.join(folder, 'remove_old_launcher.ps1')
         script = 'param([int]$OldPid,[string]$OldPath)\nWait-Process -Id $OldPid -ErrorAction SilentlyContinue\nfor ($i=0; $i -lt 15; $i++) { try { if (Test-Path -LiteralPath $OldPath) { Remove-Item -LiteralPath $OldPath -Force -ErrorAction Stop }; break } catch { Start-Sleep -Seconds 2 } }'
         with open(ps, 'w', encoding='utf-8-sig') as out: out.write(script)
-        subprocess.Popen(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',ps,str(child.pid),source], cwd=folder, creationflags=flags, close_fds=True)
+        subprocess.Popen(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',ps,str(os.getpid()),source], cwd=folder, creationflags=flags, close_fds=True)
         raise SystemExit(0)
     except SystemExit: raise
     except Exception as exc:
@@ -1559,7 +1559,6 @@ try {
     $moved = $false
     for ($attempt = 1; $attempt -le 15; $attempt++) {
         try {
-            Copy-Item -LiteralPath $CurrentExe -Destination $BackupExe -Force
             [System.IO.File]::Replace($NewExe, $CurrentExe, $BackupExe, $true)
             $moved = $true
             Write-Log ("Replacement completed on attempt " + $attempt)
