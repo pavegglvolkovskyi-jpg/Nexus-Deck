@@ -68,6 +68,7 @@ class NexusDeckCTk(ctk.CTk):
         self._proc_save_job = None
         self._note_save_job = None
         self._hotkey_handle = None
+        self._button_hotkey_handles = []
         self._last_metrics_update = 0
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -75,6 +76,7 @@ class NexusDeckCTk(ctk.CTk):
         self._build_layout()
         self._show_page("deck")
         self._bind_hotkeys()
+        self._register_button_hotkeys()
 
         threading.Thread(target=self._clipboard_watcher, daemon=True).start()
         self._update_metrics_loop()
@@ -284,6 +286,7 @@ class NexusDeckCTk(ctk.CTk):
             "power": self._build_power_page,
             "notes": self._build_notes_page,
             "custom": self._build_custom_page,
+            "binds": self._build_binds_page,
             "updates": self._build_updates_page,
         }
         builders[key](new_frame)
@@ -304,6 +307,7 @@ class NexusDeckCTk(ctk.CTk):
             ("diagnostics", "🧰  Диагностика ПК"),
             ("notes", "📝  Блокнот"),
             ("custom", "🎨  Темы и кнопки"),
+            ("binds", "⌨️  Бинды клавиш"),
             ("updates", "🔄  Обновления"),
         ]
         self.nav_buttons = {}
@@ -346,7 +350,7 @@ class NexusDeckCTk(ctk.CTk):
         return val_lbl, bar
 
     def _create_pages(self):
-        for key in ("deck", "procs", "clip", "power", "diagnostics", "notes", "custom", "updates"):
+        for key in ("deck", "procs", "clip", "power", "diagnostics", "notes", "custom", "binds", "updates"):
             frame = ctk.CTkFrame(self.page_host, fg_color="transparent")
             self.pages[key] = frame
 
@@ -357,6 +361,7 @@ class NexusDeckCTk(ctk.CTk):
         self._build_diagnostics_page(self.pages["diagnostics"])
         self._build_notes_page(self.pages["notes"])
         self._build_custom_page(self.pages["custom"])
+        self._build_binds_page(self.pages["binds"])
         self._build_updates_page(self.pages["updates"])
 
     def _show_page(self, key):
@@ -379,6 +384,9 @@ class NexusDeckCTk(ctk.CTk):
             self.refresh_clipboard_list()
         elif key == "custom":
             self._refresh_manage_buttons_list()
+        elif key == "binds":
+            self._refresh_bind_targets()
+            self._refresh_bindings_list()
         elif key == "diagnostics":
             self.refresh_diagnostics()
 
@@ -685,17 +693,6 @@ class NexusDeckCTk(ctk.CTk):
         self.palette_row.pack(fill="x", padx=12, pady=(0, 12))
         self._render_color_swatches()
 
-        hotkey_box = ctk.CTkFrame(scroll, fg_color=self.c_card, corner_radius=12)
-        hotkey_box.pack(fill="x", pady=(0, 12))
-        ctk.CTkLabel(hotkey_box, text="Глобальная клавиша Nexus Deck", font=ctk.CTkFont(weight="bold"), text_color=self.c_text).pack(anchor="w", padx=12, pady=(12, 4))
-        hotkey_row = ctk.CTkFrame(hotkey_box, fg_color="transparent")
-        hotkey_row.pack(fill="x", padx=12, pady=(0, 12))
-        self.global_hotkey_entry = ctk.CTkEntry(hotkey_row, width=220, placeholder_text="ctrl+alt+t")
-        self.global_hotkey_entry.insert(0, self.data.get("global_hotkey", "ctrl+alt+t"))
-        self.global_hotkey_entry.pack(side="left", padx=(0, 8))
-        ctk.CTkButton(hotkey_row, text="Сохранить сочетание", fg_color=self.c_accent, text_color="#ffffff", command=self.save_global_hotkey).pack(side="left")
-        ctk.CTkLabel(hotkey_box, text="Примеры: ctrl+alt+t, ctrl+shift+n, alt+f10. Сочетание скрывает/показывает окно.", text_color=self.c_muted).pack(anchor="w", padx=12, pady=(0, 10))
-
         add_box = ctk.CTkFrame(scroll, fg_color=self.c_card, corner_radius=12)
         add_box.pack(fill="x", pady=(0, 12))
 
@@ -743,6 +740,205 @@ class NexusDeckCTk(ctk.CTk):
         self.manage_btns_list = ctk.CTkFrame(mgr_box, fg_color="transparent")
         self.manage_btns_list.pack(fill="x", padx=12, pady=(0, 12))
         self._refresh_manage_buttons_list()
+
+    def _build_binds_page(self, page):
+        box = ctk.CTkFrame(page, fg_color=self.c_card, corner_radius=12)
+        box.pack(fill="x", pady=(0, 12))
+        ctk.CTkLabel(
+            box, text="Назначение горячих клавиш",
+            font=ctk.CTkFont(size=15, weight="bold"), text_color=self.c_text
+        ).pack(anchor="w", padx=14, pady=(14, 4))
+        ctk.CTkLabel(
+            box, text="Выбери любую кнопку из Stream Deck и задай сочетание. Оно будет работать, даже когда Nexus Deck свёрнут.",
+            text_color=self.c_muted, justify="left", wraplength=650
+        ).pack(anchor="w", padx=14, pady=(0, 12))
+
+        self.bind_target = ctk.CTkOptionMenu(
+            box, values=["Нет кнопок"], width=260,
+            fg_color=self.c_panel, button_color=self.c_accent,
+            text_color=self.c_text, command=lambda _v: self._load_selected_binding()
+        )
+        self.bind_target.pack(anchor="w", padx=14, pady=(0, 8))
+
+        row = ctk.CTkFrame(box, fg_color="transparent")
+        row.pack(fill="x", padx=14, pady=(0, 8))
+        self.bind_shortcut_entry = ctk.CTkEntry(
+            row, width=250, placeholder_text="Например: ctrl+alt+c"
+        )
+        self.bind_shortcut_entry.pack(side="left", padx=(0, 8))
+        ctk.CTkButton(
+            row, text="Назначить / сохранить", width=165,
+            fg_color=self.c_accent, hover_color=self.c_hover, text_color="#ffffff",
+            command=self.save_button_binding
+        ).pack(side="left", padx=(0, 8))
+        ctk.CTkButton(
+            row, text="Снять бинт", width=100,
+            fg_color=self.c_panel, hover_color=self.c_hover, text_color=self.c_text,
+            command=self.clear_button_binding
+        ).pack(side="left")
+
+        ctk.CTkLabel(
+            box, text="Формат: ctrl+alt+c, ctrl+shift+1, alt+f10. Ctrl+Alt+T зарезервировано для показа Nexus Deck.",
+            text_color=self.c_muted, wraplength=650, justify="left"
+        ).pack(anchor="w", padx=14, pady=(0, 14))
+
+        list_box = ctk.CTkFrame(page, fg_color=self.c_card, corner_radius=12)
+        list_box.pack(fill="both", expand=True)
+        ctk.CTkLabel(
+            list_box, text="Назначенные сочетания",
+            font=ctk.CTkFont(size=14, weight="bold"), text_color=self.c_text
+        ).pack(anchor="w", padx=14, pady=(12, 6))
+        self.bindings_list = ctk.CTkScrollableFrame(list_box, fg_color="transparent")
+        self.bindings_list.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+
+    def _refresh_bind_targets(self):
+        buttons = self.data.get("buttons", [])
+        self._bind_button_map = {
+            f"{b.get('icon', '⚡')} {b.get('title', 'Без названия')}": b.get("id")
+            for b in buttons
+        }
+        values = list(self._bind_button_map.keys()) or ["Нет кнопок"]
+        current = self.bind_target.get() if hasattr(self, "bind_target") else ""
+        self.bind_target.configure(values=values)
+        if current not in values:
+            self.bind_target.set(values[0])
+        self._load_selected_binding()
+
+    def _selected_bind_button(self):
+        bid = getattr(self, "_bind_button_map", {}).get(self.bind_target.get())
+        return next((b for b in self.data.get("buttons", []) if b.get("id") == bid), None)
+
+    def _load_selected_binding(self):
+        if not hasattr(self, "bind_shortcut_entry"):
+            return
+        btn = self._selected_bind_button()
+        self.bind_shortcut_entry.delete(0, "end")
+        if btn and btn.get("shortcut"):
+            self.bind_shortcut_entry.insert(0, btn.get("shortcut"))
+
+    def _normalise_shortcut(self, value):
+        return "+".join(part.strip().lower() for part in value.replace(" ", "").split("+") if part.strip())
+
+    def save_button_binding(self):
+        btn = self._selected_bind_button()
+        if not btn:
+            self._notify("Сначала создай кнопку во вкладке «Темы и кнопки»")
+            return
+        shortcut = self._normalise_shortcut(self.bind_shortcut_entry.get())
+        if not shortcut or "+" not in shortcut:
+            self._notify("Введи сочетание, например ctrl+alt+c")
+            return
+        if shortcut == self._normalise_shortcut(self.data.get("global_hotkey", "ctrl+alt+t")):
+            self._notify("Это сочетание занято для показа Nexus Deck")
+            return
+        conflict = next((b for b in self.data.get("buttons", [])
+                         if b.get("id") != btn.get("id") and
+                         self._normalise_shortcut(b.get("shortcut", "")) == shortcut), None)
+        if conflict:
+            self._notify(f"Сочетание уже назначено: {conflict.get('title')}")
+            return
+        btn["shortcut"] = shortcut
+        self._save_data()
+        self._register_button_hotkeys()
+        self._refresh_bindings_list()
+        self._notify(f"Назначено: {shortcut.upper()} → {btn.get('title')}")
+
+    def clear_button_binding(self):
+        btn = self._selected_bind_button()
+        if not btn:
+            return
+        btn.pop("shortcut", None)
+        self._save_data()
+        self._register_button_hotkeys()
+        self._load_selected_binding()
+        self._refresh_bindings_list()
+        self._notify("Сочетание снято")
+
+    def _refresh_bindings_list(self):
+        if not hasattr(self, "bindings_list"):
+            return
+        for w in self.bindings_list.winfo_children():
+            w.destroy()
+        assigned = [b for b in self.data.get("buttons", []) if b.get("shortcut")]
+        if not assigned:
+            ctk.CTkLabel(
+                self.bindings_list, text="Пока нет назначенных сочетаний.",
+                text_color=self.c_muted
+            ).pack(anchor="w", padx=8, pady=8)
+            return
+        for btn in assigned:
+            row = ctk.CTkFrame(self.bindings_list, fg_color=self.c_panel, corner_radius=8)
+            row.pack(fill="x", pady=3)
+            ctk.CTkLabel(
+                row, text=f"{btn.get('shortcut', '').upper()}   →   {btn.get('icon', '⚡')} {btn.get('title', '')}",
+                text_color=self.c_text, font=ctk.CTkFont(size=12, weight="bold")
+            ).pack(side="left", padx=10, pady=7)
+            ctk.CTkButton(
+                row, text="Изменить", width=82, height=26,
+                fg_color=self.c_accent, hover_color=self.c_hover, text_color="#ffffff",
+                command=lambda bid=btn["id"]: self._select_binding_for_edit(bid)
+            ).pack(side="right", padx=(4, 8), pady=5)
+            ctk.CTkButton(
+                row, text="Удалить", width=76, height=26,
+                fg_color="#dc2626", hover_color="#b91c1c", text_color="#ffffff",
+                command=lambda bid=btn["id"]: self._remove_button_binding(bid)
+            ).pack(side="right", pady=5)
+
+    def _select_binding_for_edit(self, bid):
+        btn = next((b for b in self.data.get("buttons", []) if b.get("id") == bid), None)
+        if not btn:
+            return
+        for label, value in self._bind_button_map.items():
+            if value == bid:
+                self.bind_target.set(label)
+                break
+        self._load_selected_binding()
+
+    def _remove_button_binding(self, bid):
+        btn = next((b for b in self.data.get("buttons", []) if b.get("id") == bid), None)
+        if not btn:
+            return
+        btn.pop("shortcut", None)
+        self._save_data()
+        self._register_button_hotkeys()
+        self._refresh_bindings_list()
+        self._load_selected_binding()
+        self._notify(f"Бинд удалён: {btn.get('title')}")
+
+    def _schedule_execute_button(self, bid):
+        try:
+            self.after(0, lambda: self._execute_button_by_id(bid))
+        except Exception:
+            pass
+
+    def _execute_button_by_id(self, bid):
+        btn = next((b for b in self.data.get("buttons", []) if b.get("id") == bid), None)
+        if btn:
+            self.execute_button(btn)
+
+    def _register_button_hotkeys(self):
+        for handle in getattr(self, "_button_hotkey_handles", []):
+            try:
+                keyboard.remove_hotkey(handle)
+            except Exception:
+                pass
+        self._button_hotkey_handles = []
+        reserved = self._normalise_shortcut(self.data.get("global_hotkey", "ctrl+alt+t"))
+        seen = set()
+        for btn in self.data.get("buttons", []):
+            shortcut = self._normalise_shortcut(btn.get("shortcut", ""))
+            if not shortcut or shortcut == reserved or shortcut in seen:
+                continue
+            try:
+                handle = keyboard.add_hotkey(
+                    shortcut, lambda bid=btn.get("id"): self._schedule_execute_button(bid),
+                    suppress=False, trigger_on_release=True
+                )
+                self._button_hotkey_handles.append(handle)
+                seen.add(shortcut)
+            except Exception:
+                # Invalid or unavailable shortcuts remain visible in settings for correction.
+                continue
 
     def _build_updates_page(self, page):
         box = ctk.CTkFrame(page, fg_color=self.c_card, corner_radius=12)
@@ -1073,22 +1269,6 @@ catch {
             self.cancel_upd_btn.configure(state="disabled")
             self._set_update_status("Отменяю загрузку...")
 
-    def save_global_hotkey(self):
-        value = self.global_hotkey_entry.get().strip().lower().replace(" ", "")
-        if not value or "+" not in value:
-            self._notify("Укажи сочетание, например ctrl+alt+t")
-            return
-        try:
-            if self._hotkey_handle is not None:
-                keyboard.remove_hotkey(self._hotkey_handle)
-            self._hotkey_handle = keyboard.add_hotkey(value, self._schedule_toggle, suppress=False, trigger_on_release=True)
-            self.data["global_hotkey"] = value
-            self._save_data()
-            self.hotkey_lbl.configure(text=value.upper())
-            self._notify("Глобальная клавиша сохранена")
-        except Exception as exc:
-            self._notify(f"Не удалось назначить клавишу: {exc}")
-
     def _render_color_swatches(self):
         for w in self.palette_row.winfo_children():
             w.destroy()
@@ -1227,6 +1407,7 @@ catch {
     def delete_button(self, bid):
         self.data["buttons"] = [b for b in self.data.get("buttons", []) if b["id"] != bid]
         self._save_data()
+        self._register_button_hotkeys()
         if self.current_page == "deck":
             self._render_buttons()
         elif self.current_page == "custom":
@@ -1483,6 +1664,11 @@ catch {
                 self._save_note_now()
             if self._hotkey_handle is not None:
                 keyboard.remove_hotkey(self._hotkey_handle)
+            for handle in self._button_hotkey_handles:
+                try:
+                    keyboard.remove_hotkey(handle)
+                except Exception:
+                    pass
         except Exception:
             pass
         self.destroy()
