@@ -688,7 +688,8 @@ class NexusDeckCTk(ctk.CTk):
                 return
             path = str(target)
             drawer_path = str(self.drawer)
-            if path == str(self.menu_btn) or path == drawer_path or path.startswith(drawer_path + "."):
+            menu_path = str(self.menu_btn)
+            if path == menu_path or path.startswith(menu_path + ".") or path == drawer_path or path.startswith(drawer_path + "."):
                 return
             self.toggle_drawer()
         except Exception:
