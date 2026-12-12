@@ -51,7 +51,7 @@ class NexusDeckCTk(ctk.CTk):
 
         self.title(f"Nexus Deck v{APP_VERSION}")
         # Fixed window size: prevent resizing and maximize, while fitting common laptop screens.
-        window_width, window_height = 1080, 680
+        window_width, window_height = 940, 620
         self.update_idletasks()
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
@@ -294,6 +294,7 @@ class NexusDeckCTk(ctk.CTk):
         builders = {
             "deck": self._build_deck_page,
             "pc_home": self._build_pc_home_page,
+            "monitor": self._build_monitor_page,
             "procs": self._build_procs_page,
             "widgets": self._build_widgets_page,
             "settings_home": self._build_settings_home_page,
@@ -369,7 +370,7 @@ class NexusDeckCTk(ctk.CTk):
         return val_lbl, bar
 
     def _create_pages(self):
-        page_keys = ("deck", "pc_home", "procs", "widgets", "settings_home", "custom", "binds", "updates")
+        page_keys = ("deck", "pc_home", "monitor", "procs", "widgets", "settings_home", "custom", "binds", "updates")
         for key in page_keys:
             self.pages[key] = ctk.CTkFrame(self.page_host, fg_color="transparent")
         self._build_deck_page(self.pages["deck"])
@@ -405,9 +406,31 @@ class NexusDeckCTk(ctk.CTk):
         grid = ctk.CTkFrame(page, fg_color="transparent")
         grid.pack(fill="x", padx=2)
         grid.grid_columnconfigure((0, 1), weight=1, uniform="pc")
+        self._build_choice_card(grid, "◉", "Мониторинг ПК",
+            "Загрузка CPU, использование RAM и состояние GPU.",
+            lambda: self._show_page("monitor"), 0, 0)
         self._build_choice_card(grid, "▤", "Процессы и фильтр",
             "Просмотр запущенных процессов, поиск и фильтрация по памяти.",
-            lambda: self._show_page("procs"), 0, 0)
+            lambda: self._show_page("procs"), 0, 1)
+
+    def _build_monitor_page(self, page):
+        ctk.CTkLabel(page, text="Мониторинг ПК", font=ctk.CTkFont(size=25, weight="bold"),
+            text_color=self.c_text).pack(anchor="w", padx=8, pady=(8, 2))
+        ctk.CTkLabel(page, text="Основные показатели компьютера в одном месте.",
+            font=ctk.CTkFont(size=12), text_color=self.c_muted
+        ).pack(anchor="w", padx=8, pady=(0, 16))
+        grid = ctk.CTkFrame(page, fg_color="transparent")
+        grid.pack(fill="x", padx=2)
+        for i in range(3):
+            grid.grid_columnconfigure(i, weight=1, uniform="monitor")
+        self.metric_cards = []
+        self.cpu_val, self.cpu_bar = self._make_metric_card(grid, 0, "CPU")
+        self.ram_val, self.ram_bar = self._make_metric_card(grid, 1, "RAM")
+        self.gpu_val, self.gpu_bar = self._make_metric_card(grid, 2, "GPU")
+        self.monitor_note = ctk.CTkLabel(page,
+            text="GPU отображается через NVIDIA-SMI, если он установлен вместе с драйвером NVIDIA.",
+            font=ctk.CTkFont(size=10), text_color=self.c_muted, justify="left")
+        self.monitor_note.pack(anchor="w", padx=10, pady=(14, 0))
 
     def _build_settings_home_page(self, page):
         ctk.CTkLabel(page, text="Настройки", font=ctk.CTkFont(size=27, weight="bold"),
@@ -434,7 +457,7 @@ class NexusDeckCTk(ctk.CTk):
             frame.pack_forget()
         self.pages[key].pack(fill="both", expand=True, padx=20, pady=20)
         active = key
-        if key == "procs":
+        if key in ("monitor", "procs"):
             active = "pc_home"
         elif key in ("custom", "binds", "updates"):
             active = "settings_home"
@@ -443,6 +466,8 @@ class NexusDeckCTk(ctk.CTk):
                 text_color="#ffffff" if nav_key == active else self.c_text)
         if key == "deck":
             self._render_buttons()
+            self._update_metrics_once()
+        elif key == "monitor":
             self._update_metrics_once()
         elif key == "procs":
             self.refresh_processes()
@@ -453,28 +478,8 @@ class NexusDeckCTk(ctk.CTk):
             self._refresh_bindings_list()
 
     def _build_deck_page(self, page):
-        hero = ctk.CTkFrame(page, fg_color=self.c_card, corner_radius=17)
-        hero.pack(fill="x", pady=(0, 14))
-        ctk.CTkLabel(hero, text="YOUR DESKTOP, UNDER CONTROL",
-            font=ctk.CTkFont(size=9, weight="bold"), text_color=self.c_accent
-        ).pack(anchor="w", padx=18, pady=(14, 2))
-        ctk.CTkLabel(hero, text="Stream Deck",
-            font=ctk.CTkFont(size=25, weight="bold"), text_color=self.c_text
-        ).pack(anchor="w", padx=18)
-        ctk.CTkLabel(hero, text="Быстрые действия и состояние компьютера — в одном месте.",
-            font=ctk.CTkFont(size=11), text_color=self.c_muted
-        ).pack(anchor="w", padx=18, pady=(1, 14))
-
-        self.metrics_row = ctk.CTkFrame(page, fg_color="transparent")
-        self.metrics_row.pack(fill="x", pady=(0, 15))
-        for i in range(4):
-            self.metrics_row.grid_columnconfigure(i, weight=1, uniform="m")
+        # Keep the Stream Deck workspace clean: no oversized title banner or system metrics here.
         self.metric_cards = []
-        self.cpu_val, self.cpu_bar = self._make_metric_card(self.metrics_row, 0, "CPU")
-        self.ram_val, self.ram_bar = self._make_metric_card(self.metrics_row, 1, "RAM")
-        self.bat_val, self.bat_bar = self._make_metric_card(self.metrics_row, 2, "ПИТАНИЕ")
-        self.disk_val, self.disk_bar = self._make_metric_card(self.metrics_row, 3, "ДИСК C:")
-
         head = ctk.CTkFrame(page, fg_color="transparent")
         head.pack(fill="x", pady=(0, 9))
         ctk.CTkLabel(head, text="Быстрые кнопки",
@@ -1767,36 +1772,40 @@ catch {
 
     def _update_metrics_once(self):
         try:
+            if self.current_page != "monitor" or not hasattr(self, "cpu_val"):
+                return
             cpu = psutil.cpu_percent(interval=None)
             ram = psutil.virtual_memory()
-            bat = psutil.sensors_battery()
-            disk = psutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\")
-
             self.cpu_val.configure(text=f"{round(cpu)}%")
             self.cpu_bar.set(min(max(cpu / 100.0, 0.0), 1.0))
-
             self.ram_val.configure(
-                text=f"{round(ram.percent)}% ({round(ram.used / (1024**3), 1)}/{round(ram.total / (1024**3), 1)}Г)"
+                text=f"{round(ram.percent)}%  ·  {round(ram.used / (1024**3), 1)} / {round(ram.total / (1024**3), 1)} ГБ"
             )
             self.ram_bar.set(min(max(ram.percent / 100.0, 0.0), 1.0))
 
-            if bat:
-                plug = "⚡" if bat.power_plugged else "🔋"
-                self.bat_val.configure(text=f"{plug} {int(bat.percent)}%")
-                self.bat_bar.set(min(max(bat.percent / 100.0, 0.0), 1.0))
+            # NVIDIA GPU usage is optional; other GPU vendors remain clearly marked as unavailable.
+            gpu_usage = None
+            try:
+                result = subprocess.run(
+                    ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                    capture_output=True, text=True, timeout=1, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                )
+                if result.returncode == 0 and result.stdout.strip():
+                    gpu_usage = float(result.stdout.strip().splitlines()[0].strip())
+            except Exception:
+                pass
+            if gpu_usage is None:
+                self.gpu_val.configure(text="Н/Д")
+                self.gpu_bar.set(0)
             else:
-                self.bat_val.configure(text="Сеть / ПК")
-                self.bat_bar.set(1.0)
-
-            free_gb = round(disk.free / (1024**3), 1)
-            self.disk_val.configure(text=f"{free_gb} ГБ своб.")
-            self.disk_bar.set(min(max(disk.percent / 100.0, 0.0), 1.0))
+                self.gpu_val.configure(text=f"{round(gpu_usage)}%")
+                self.gpu_bar.set(min(max(gpu_usage / 100.0, 0.0), 1.0))
         except Exception:
             pass
 
     def _update_metrics_loop(self):
         # Sample system metrics less often to reduce background work.
-        if self.is_visible:
+        if self.is_visible and self.current_page == "monitor":
             self._update_metrics_once()
         self.after(8000, self._update_metrics_loop)
 
