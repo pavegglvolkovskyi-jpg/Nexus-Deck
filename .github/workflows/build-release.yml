@@ -27,12 +27,35 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install customtkinter psutil keyboard pyperclip pyinstaller pillow cairosvg
+          pip install customtkinter psutil keyboard pyperclip pyinstaller pillow
 
       - name: Create application icon
+        shell: pwsh
         run: |
-          python -c "import cairosvg; cairosvg.svg2png(url='.build/nexus_deck_icon.svg', write_to='.build/nexus_deck_icon.png', output_width=256, output_height=256)"
-          python -c "from PIL import Image; Image.open('.build/nexus_deck_icon.png').save('.build/nexus_deck.ico', format='ICO', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          @'
+          from PIL import Image, ImageDraw
+          S = 512
+          im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+          px = im.load()
+          for y in range(S):
+              t = y / (S - 1)
+              c = (int(10 + 28*t), int(22 + 12*t), int(55 + 105*t), 255)
+              for x in range(S):
+                  px[x, y] = c
+          mask = Image.new("L", (S, S), 0)
+          ImageDraw.Draw(mask).rounded_rectangle((8, 8, 504, 504), radius=112, fill=255)
+          im.putalpha(mask)
+          d = ImageDraw.Draw(im)
+          # Neon orbital ring
+          d.arc((82, 82, 430, 430), start=205, end=520, fill=(62, 220, 255, 255), width=18)
+          d.arc((104, 104, 408, 408), start=25, end=160, fill=(171, 105, 255, 255), width=12)
+          # Bold geometric N mark
+          d.polygon([(154, 354), (154, 158), (207, 158), (324, 296), (324, 158), (374, 158), (374, 354), (322, 354), (204, 216), (204, 354)], fill=(255,255,255,255))
+          # Small glowing orbit node
+          d.ellipse((365, 95, 407, 137), fill=(104, 231, 255, 255))
+          im.save(".build/nexus_deck_icon.png")
+          im.save(".build/nexus_deck.ico", format="ICO", sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
+          '@ | python -
 
       - name: Build EXE
         run: pyinstaller --noconfirm --clean --onefile --windowed --icon=.build/nexus_deck.ico --name Nexus.Deck Nexus_Deck_1.2.4.py
