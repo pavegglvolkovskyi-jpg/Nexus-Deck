@@ -1,11 +1,11 @@
-name: Build and publish Nexus Deck 1.3.3
+name: Build and publish Nexus Deck 1.3.4
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - "Nexus_Deck_1.3.3.py"
+      - "Nexus_Deck_1.3.4.py"
       - ".build/nexus_deck_icon.svg"
       - ".github/workflows/build-release.yml"
 
@@ -80,17 +80,17 @@ jobs:
           if (Test-Path runtime-binaries.txt) {
             Get-Content runtime-binaries.txt | ForEach-Object { $runtimeArgs += @("--add-binary", $_) }
           }
-          pyinstaller --noconfirm --clean --onefile --windowed --collect-all customtkinter --collect-all psutil --collect-all keyboard --collect-all pyperclip --icon=.build/nexus_deck.ico --name Nexus.Deck @runtimeArgs Nexus_Deck_1.3.3.py
+          pyinstaller --noconfirm --clean --onefile --windowed --collect-all customtkinter --collect-all psutil --collect-all keyboard --collect-all pyperclip --icon=.build/nexus_deck.ico --name Nexus.Deck @runtimeArgs Nexus_Deck_1.3.4.py
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.3
-          name: Nexus Deck 1.3.3
+          tag_name: v1.3.4
+          name: Nexus Deck 1.3.4
           target_commitish: main
           generate_release_notes: true
           make_latest: true
           files: |
             dist/Nexus.Deck.exe
-            Nexus_Deck_1.3.3.py
+            Nexus_Deck_1.3.4.py
             .build/nexus_deck_icon.ico
