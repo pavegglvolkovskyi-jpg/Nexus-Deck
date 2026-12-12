@@ -15,7 +15,7 @@ import psutil
 import keyboard
 import pyperclip
 
-APP_VERSION = "1.3.1
+APP_VERSION = "1.3.1"
 DEFAULT_GITHUB_REPO = "pavegglvolkovskyi-jpg/Nexus-Deck"
 DATA_FILE = os.path.join(os.path.expanduser("~"), "nexus_deck_data.json")
 
