@@ -199,7 +199,7 @@ class NexusDeckCTk(ctk.CTk):
         self.brand_lbl.pack(side="left")
 
         self.hotkey_lbl = ctk.CTkLabel(
-            self.topbar, text="Ctrl + Alt + T",
+            self.topbar, text=self.data.get("global_hotkey", "ctrl+alt+t").upper(),
             fg_color=self.c_card, corner_radius=7, padx=9, pady=3,
             font=ctk.CTkFont(size=11), text_color=self.c_muted
         )
@@ -928,18 +928,40 @@ class NexusDeckCTk(ctk.CTk):
 
         if hasattr(self, "install_upd_btn") and self.install_upd_btn.winfo_exists():
             self.install_upd_btn.configure(state="disabled")
-        self._set_update_status(f"Автоматически скачиваю и устанавливаю Nexus Deck {version}...")
+        self._download_cancel_event = threading.Event()
+        cancel_event = self._download_cancel_event
+        self.cancel_upd_btn.configure(state="normal")
+        self.download_progress.set(0)
+        self.download_info_lbl.configure(text=f"Подготовка загрузки {version}...")
+        self._set_update_status(f"Скачиваю Nexus Deck {version}...")
 
         def worker():
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "NexusDeck-Updater"})
                 with urllib.request.urlopen(req, timeout=120) as response:
+                    total = int(response.headers.get("Content-Length") or 0)
+                    received = 0
+                    started = time.monotonic()
                     with open(new_exe, "wb") as output:
                         while True:
-                            chunk = response.read(1024 * 1024)
+                            if cancel_event.is_set():
+                                raise InterruptedError("Загрузка отменена.")
+                            chunk = response.read(128 * 1024)
                             if not chunk:
                                 break
                             output.write(chunk)
+                            received += len(chunk)
+                            elapsed = max(time.monotonic() - started, 0.1)
+                            speed = received / elapsed / (1024 * 1024)
+                            percent = received / total if total else 0
+                            done_mb = received / (1024 * 1024)
+                            total_mb = total / (1024 * 1024) if total else 0
+                            def show_progress(p=percent, d=done_mb, t=total_mb, sp=speed):
+                                if self.winfo_exists():
+                                    self.download_progress.set(min(max(p, 0), 1))
+                                    total_label = f"{t:.1f} МБ" if t else "размер неизвестен"
+                                    self.download_info_lbl.configure(text=f"{p*100:.0f}%  •  {d:.1f} / {total_label}  •  {sp:.2f} МБ/с")
+                            self.after(0, show_progress)
 
                 if not os.path.isfile(new_exe) or os.path.getsize(new_exe) < 1024 * 1024:
                     raise RuntimeError("Скачанный EXE пустой или слишком маленький.")
@@ -1020,6 +1042,7 @@ catch {
                     creationflags=flags,
                     close_fds=True
                 )
+                self.after(0, lambda: self.download_info_lbl.configure(text="Загрузка завершена • устанавливаю обновление..."))
                 self.after(500, self.destroy)
 
             except Exception as error:
@@ -1029,13 +1052,26 @@ catch {
                 except OSError:
                     pass
                 message = str(error)
-                self.after(0, lambda m=message: self._set_update_status(f"Ошибка обновления: {m}"))
+                if isinstance(error, InterruptedError):
+                    self.after(0, lambda: self._set_update_status("Загрузка отменена. Текущая версия не изменена."))
+                    self.after(0, lambda: self.download_info_lbl.configure(text="Загрузка отменена"))
+                else:
+                    self.after(0, lambda m=message: self._set_update_status(f"Ошибка обновления: {m}"))
+                    self.after(0, lambda: self.download_info_lbl.configure(text="Ошибка загрузки"))
                 def restore_update_button():
                     if hasattr(self, "install_upd_btn") and self.install_upd_btn.winfo_exists():
                         self.install_upd_btn.configure(state="normal")
+                    if hasattr(self, "cancel_upd_btn") and self.cancel_upd_btn.winfo_exists():
+                        self.cancel_upd_btn.configure(state="disabled")
                 self.after(0, restore_update_button)
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def cancel_update_download(self):
+        if self._download_cancel_event is not None:
+            self._download_cancel_event.set()
+            self.cancel_upd_btn.configure(state="disabled")
+            self._set_update_status("Отменяю загрузку...")
 
     def save_global_hotkey(self):
         value = self.global_hotkey_entry.get().strip().lower().replace(" ", "")
