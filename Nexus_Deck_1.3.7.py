@@ -98,7 +98,7 @@ class NexusDeckCTk(ctk.CTk):
         self._filtered_clip_items = []
         self._selected_proc_idx = None
         self._selected_clip_idx = None
-        self._selected_btn_color = self.c_accent
+        self._selected_btn_color = "#3478F6"
         self._latest_download_url = None
         self._latest_version_str = None
         self._download_cancel_event = None
