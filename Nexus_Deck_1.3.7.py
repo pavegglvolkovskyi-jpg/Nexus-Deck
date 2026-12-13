@@ -108,6 +108,8 @@ class NexusDeckCTk(ctk.CTk):
         self._hotkey_handle = None
         self._button_hotkey_handles = []
         self._last_metrics_update = 0
+        self._monitor_history = {"CPU": [], "RAM": [], "GPU": []}
+        self.monitor_canvas = None
         self.action_history = list(self.data.get("action_history", []))[:50]
         self._quick_launcher_hotkey = None
         self._deck_search_job = None
@@ -389,6 +391,7 @@ class NexusDeckCTk(ctk.CTk):
             self.pages[key] = ctk.CTkFrame(self.page_host, fg_color="transparent")
         self._build_deck_page(self.pages["deck"])
         self._build_pc_home_page(self.pages["pc_home"])
+        self._build_monitor_page(self.pages["monitor"])
         self._build_procs_page(self.pages["procs"])
         self._build_widgets_page(self.pages["widgets"])
         self._build_settings_home_page(self.pages["settings_home"])
@@ -430,21 +433,32 @@ class NexusDeckCTk(ctk.CTk):
     def _build_monitor_page(self, page):
         ctk.CTkLabel(page, text="Мониторинг ПК", font=ctk.CTkFont(size=25, weight="bold"),
             text_color=self.c_text).pack(anchor="w", padx=8, pady=(8, 2))
-        ctk.CTkLabel(page, text="Основные показатели компьютера в одном месте.",
+        ctk.CTkLabel(page, text="Живые показатели системы и графики за последнюю минуту.",
             font=ctk.CTkFont(size=12), text_color=self.c_muted
-        ).pack(anchor="w", padx=8, pady=(0, 16))
+        ).pack(anchor="w", padx=8, pady=(0, 12))
         grid = ctk.CTkFrame(page, fg_color="transparent")
         grid.pack(fill="x", padx=2)
         for i in range(3):
             grid.grid_columnconfigure(i, weight=1, uniform="monitor")
         self.metric_cards = []
-        self.cpu_val, self.cpu_bar = self._make_metric_card(grid, 0, "CPU")
-        self.ram_val, self.ram_bar = self._make_metric_card(grid, 1, "RAM")
-        self.gpu_val, self.gpu_bar = self._make_metric_card(grid, 2, "GPU")
+        self.cpu_val, self.cpu_bar = self._make_metric_card(grid, 0, "CPU • ПРОЦЕССОР")
+        self.ram_val, self.ram_bar = self._make_metric_card(grid, 1, "RAM • ПАМЯТЬ")
+        self.gpu_val, self.gpu_bar = self._make_metric_card(grid, 2, "GPU • ВИДЕОКАРТА")
+        chart_card = ctk.CTkFrame(page, fg_color=self.c_card, corner_radius=14,
+                                  border_width=1, border_color=self.c_hover)
+        chart_card.pack(fill="both", expand=True, padx=2, pady=(14, 4))
+        ctk.CTkLabel(chart_card, text="Нагрузка в реальном времени",
+            font=ctk.CTkFont(size=13, weight="bold"), text_color=self.c_text
+        ).pack(anchor="w", padx=14, pady=(10, 2))
+        self.monitor_canvas = ctk.CTkCanvas(chart_card, height=205, bg=self.c_card,
+            highlightthickness=0, bd=0)
+        self.monitor_canvas.pack(fill="both", expand=True, padx=10, pady=(2, 10))
+        self.monitor_canvas.bind("<Configure>", lambda _e: self._draw_monitor_charts())
         self.monitor_note = ctk.CTkLabel(page,
-            text="GPU отображается через NVIDIA-SMI, если он установлен вместе с драйвером NVIDIA.",
+            text="CPU и RAM обновляются автоматически. GPU доступен при поддержке NVIDIA-SMI.",
             font=ctk.CTkFont(size=10), text_color=self.c_muted, justify="left")
-        self.monitor_note.pack(anchor="w", padx=10, pady=(14, 0))
+        self.monitor_note.pack(anchor="w", padx=10, pady=(5, 0))
+        self._draw_monitor_charts()
 
     def _build_settings_home_page(self, page):
         ctk.CTkLabel(page, text="Настройки", font=ctk.CTkFont(size=27, weight="bold"),
@@ -1699,10 +1713,44 @@ try {
             self._refresh_bindings_list()
         self._notify("Кнопка удалена")
 
-    def _update_metrics_once(self):
+    def _draw_monitor_charts(self):
+        canvas = getattr(self, "monitor_canvas", None)
+        if canvas is None or not canvas.winfo_exists():
+            return
         try:
-            if self.current_page != "monitor" or not hasattr(self, "cpu_val"):
-                return
+            canvas.delete("all")
+            width = max(canvas.winfo_width(), 360)
+            height = max(canvas.winfo_height(), 170)
+            left, right, top, bottom = 38, width - 12, 12, height - 25
+            for tick in range(0, 101, 25):
+                y = bottom - (bottom - top) * tick / 100
+                canvas.create_line(left, y, right, y, fill=self.c_hover, dash=(2, 4))
+                canvas.create_text(left - 8, y, text=str(tick), fill=self.c_muted,
+                                   anchor="e", font=("Segoe UI", 8))
+            series = [("CPU", self.c_accent), ("RAM", "#22A06B"), ("GPU", "#9B7BEB")]
+            for name, color in series:
+                values = self._monitor_history.get(name, [])[-60:]
+                if len(values) < 2:
+                    continue
+                points = []
+                for index, value in enumerate(values):
+                    x = left + (right-left) * index / max(len(values)-1, 1)
+                    y = bottom - (bottom-top) * max(0, min(100, value)) / 100
+                    points.extend((x, y))
+                canvas.create_line(*points, fill=color, width=2, smooth=True)
+            legend_x = left + 8
+            for name, color in series:
+                canvas.create_oval(legend_x, height-13, legend_x+7, height-6, fill=color, outline=color)
+                canvas.create_text(legend_x+12, height-9, text=name, fill=self.c_text,
+                                   anchor="w", font=("Segoe UI", 8, "bold"))
+                legend_x += 72
+        except Exception:
+            pass
+
+    def _update_metrics_once(self):
+        if self.current_page != "monitor" or not hasattr(self, "cpu_val"):
+            return
+        try:
             cpu = psutil.cpu_percent(interval=None)
             ram = psutil.virtual_memory()
             self.cpu_val.configure(text=f"{round(cpu)}%")
@@ -1711,13 +1759,12 @@ try {
                 text=f"{round(ram.percent)}%  ·  {round(ram.used / (1024**3), 1)} / {round(ram.total / (1024**3), 1)} ГБ"
             )
             self.ram_bar.set(min(max(ram.percent / 100.0, 0.0), 1.0))
-
-            # NVIDIA GPU usage is optional; other GPU vendors remain clearly marked as unavailable.
             gpu_usage = None
             try:
                 result = subprocess.run(
                     ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
-                    capture_output=True, text=True, timeout=1, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                    capture_output=True, text=True, timeout=1,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 )
                 if result.returncode == 0 and result.stdout.strip():
                     gpu_usage = float(result.stdout.strip().splitlines()[0].strip())
@@ -1729,247 +1776,21 @@ try {
             else:
                 self.gpu_val.configure(text=f"{round(gpu_usage)}%")
                 self.gpu_bar.set(min(max(gpu_usage / 100.0, 0.0), 1.0))
-        except Exception:
-            pass
-
-    def _update_metrics_loop(self):
-        # Sample system metrics less often to reduce background work.
-        if self.is_visible and self.current_page == "monitor":
-            self._update_metrics_once()
-        self.after(8000, self._update_metrics_loop)
-
-    def _on_proc_filter_change(self, _event=None):
-        self.data["proc_filter"] = self.custom_proc_filter.get()
-        self.data["min_mem_mb"] = self.min_mem_entry.get()
-        if self._proc_refresh_job is not None:
-            try: self.after_cancel(self._proc_refresh_job)
-            except Exception: pass
-        self._proc_refresh_job = self.after(450, self.refresh_processes)
-        if getattr(self, "_proc_save_job", None) is not None:
-            try: self.after_cancel(self._proc_save_job)
-            except Exception: pass
-        self._proc_save_job = self.after(900, self._save_proc_filters)
-
-    def _save_proc_filters(self):
-        self._proc_save_job = None
-        self._save_data()
-
-    def _reset_proc_filter(self):
-        self.custom_proc_filter.delete(0, "end")
-        self.min_mem_entry.delete(0, "end")
-        self.min_mem_entry.insert(0, "0")
-        self.proc_search.delete(0, "end")
-        self._on_proc_filter_change()
-
-    def _schedule_process_refresh(self):
-        if self._proc_refresh_job is not None:
-            try: self.after_cancel(self._proc_refresh_job)
-            except Exception: pass
-        self._proc_refresh_job = self.after(450, self.refresh_processes)
-
-    def refresh_processes(self):
-        self._proc_refresh_job = None
-        if self.current_page != "procs":
-            return
-        query = self.proc_search.get().strip().lower()
-        custom_terms = [t.strip().lower() for t in self.custom_proc_filter.get().split(",") if t.strip()]
-        try:
-            min_mem = float(self.min_mem_entry.get().strip() or 0)
-        except ValueError:
-            min_mem = 0.0
-        self.proc_scroll.configure(label_text="Сканирую процессы...")
-        def worker():
-            items = []
-            for proc in psutil.process_iter(["pid", "name", "memory_info"]):
-                try:
-                    info = proc.info
-                    name = info.get("name") or ""
-                    name_l = name.lower()
-                    mem_info = info.get("memory_info")
-                    mem = round((mem_info.rss if mem_info else 0) / (1024 * 1024), 1)
-                    if mem < min_mem or (query and query not in name_l):
-                        continue
-                    if custom_terms and not any(term in name_l for term in custom_terms):
-                        continue
-                    items.append((mem, info.get("pid"), name))
-                except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
-                    continue
-            items.sort(reverse=True)
-            def draw():
-                if not self.winfo_exists() or self.current_page != "procs":
-                    return
-                for w in self.proc_scroll.winfo_children(): w.destroy()
-                self._proc_pids = []
-                self._selected_proc_idx = None
-                self.proc_scroll.configure(label_text="")
-                for idx, (mem, pid, name) in enumerate(items[:35]):
-                    self._proc_pids.append(pid)
-                    ctk.CTkButton(self.proc_scroll, text=f"{name:<30} PID: {pid:<7} {mem:>7} МБ", anchor="w", fg_color=self.c_card, hover_color=self.c_hover, text_color=self.c_text, font=ctk.CTkFont(family="Consolas", size=12), height=30, command=lambda i=idx: self._select_proc(i)).pack(fill="x", pady=2)
-                if not items:
-                    ctk.CTkLabel(self.proc_scroll, text="Процессы не найдены", text_color=self.c_muted).pack(pady=20)
-            self.after(0, draw)
-        threading.Thread(target=worker, daemon=True).start()
-
-    def _select_proc(self, idx):
-        self._selected_proc_idx = idx
-        for i, child in enumerate(self.proc_scroll.winfo_children()):
-            child.configure(fg_color=self.c_accent if i == idx else self.c_card)
-
-    def kill_selected_process(self):
-        if self._selected_proc_idx is None or self._selected_proc_idx >= len(self._proc_pids):
-            self._notify("Выбери процесс в списке")
-            return
-        pid = self._proc_pids[self._selected_proc_idx]
-        try:
-            psutil.Process(pid).terminate()
-            self._notify(f"Завершён PID {pid}")
-            self.after(300, self.refresh_processes)
-        except Exception as e:
-            self._notify(f"Ошибка: {e}")
-
-    def _clipboard_watcher(self):
-        last = ""
-        while True:
+            self._monitor_history["CPU"].append(float(cpu))
+            self._monitor_history["RAM"].append(float(ram.percent))
+            self._monitor_history["GPU"].append(float(gpu_usage or 0))
+            for metric in self._monitor_history:
+                self._monitor_history[metric] = self._monitor_history[metric][-60:]
+            self._draw_monitor_charts()
+        except Exception as exc:
             try:
-                txt = pyperclip.paste()
-                if txt and txt.strip() and txt != last:
-                    last = txt
-                    if txt in self.clipboard_history:
-                        self.clipboard_history.remove(txt)
-                    self.clipboard_history.insert(0, txt)
-                    self.clipboard_history = self.clipboard_history[:30]
-                    if self.current_page == "clip":
-                        self.after(0, self.refresh_clipboard_list)
+                self.monitor_note.configure(text=f"Не удалось получить показатели: {exc}")
             except Exception:
                 pass
-            # Pause clipboard polling while the app is hidden.
-            time.sleep(4.0 if self.is_visible else 7.0)
 
-    def _on_clip_filter_change(self, _event=None):
-        self.data["clip_filter"] = self.clip_filter_entry.get()
-        self._save_data()
-        self.refresh_clipboard_list()
+    def _update_metrics_loop(self):
+        if self.is_visible and self.current_page == "monitor":
+            self._update_metrics_once()
+        self.after(1000, self._update_metrics_loop)
 
-    def _set_clip_preset(self, preset):
-        self.clip_filter_entry.delete(0, "end")
-        self.clip_filter_entry.insert(0, preset)
-        self._on_clip_filter_change()
-
-    def refresh_clipboard_list(self):
-        for w in self.clip_scroll.winfo_children():
-            w.destroy()
-        self._filtered_clip_items = []
-        self._selected_clip_idx = None
-
-        terms = [t.strip().lower() for t in self.clip_filter_entry.get().split(",") if t.strip()]
-        pinned = self.data.get("pinned_clips", [])
-        combined = [("📌 " + p, p) for p in pinned] + [(item, item) for item in self.clipboard_history if item not in pinned]
-
-        for display_txt, raw_txt in combined:
-            if terms and not any(t in raw_txt.lower() for t in terms):
-                continue
-            idx = len(self._filtered_clip_items)
-            self._filtered_clip_items.append(raw_txt)
-            clean = display_txt.replace("\n", " ").replace("\r", " ")[:110]
-            btn = ctk.CTkButton(
-                self.clip_scroll, text=clean, anchor="w",
-                fg_color=self.c_card, hover_color=self.c_hover,
-                text_color=self.c_text, font=ctk.CTkFont(family="Consolas", size=12), height=30,
-                command=lambda i=idx: self._select_clip(i)
-            )
-            btn.pack(fill="x", pady=2)
-
-    def _select_clip(self, idx):
-        self._selected_clip_idx = idx
-        for i, child in enumerate(self.clip_scroll.winfo_children()):
-            child.configure(fg_color=self.c_accent if i == idx else self.c_card)
-
-    def copy_selected_clip(self):
-        if self._selected_clip_idx is None or self._selected_clip_idx >= len(self._filtered_clip_items):
-            self._notify("Выбери запись из буфера")
-            return
-        pyperclip.copy(self._filtered_clip_items[self._selected_clip_idx])
-        self._notify("Скопировано в буфер")
-
-    def toggle_pin_selected_clip(self):
-        if self._selected_clip_idx is None or self._selected_clip_idx >= len(self._filtered_clip_items):
-            self._notify("Выбери запись для закрепления")
-            return
-        item = self._filtered_clip_items[self._selected_clip_idx]
-        pinned = self.data.setdefault("pinned_clips", [])
-        if item in pinned:
-            pinned.remove(item)
-            self._notify("Откреплено")
-        else:
-            pinned.insert(0, item)
-            self.data["pinned_clips"] = pinned[:15]
-            self._notify("Закреплено вверху")
-        self._save_data()
-        self.refresh_clipboard_list()
-
-    def clear_current_clipboard(self):
-        pyperclip.copy("")
-        self._notify("Буфер обмена очищен")
-
-    def clear_clipboard_history(self):
-        self.clipboard_history.clear()
-        self.refresh_clipboard_list()
-
-    def _get_network_summary(self):
-        try:
-            local_ip = socket.gethostbyname(socket.gethostname())
-        except Exception:
-            local_ip = "неизвестен"
-        return f"Локальный IP: {local_ip}  |  Файл данных: {DATA_FILE}"
-
-    def start_shutdown_timer(self):
-        try:
-            mins = int(self.sleep_mins.get().strip())
-            if mins <= 0:
-                raise ValueError
-            subprocess.Popen(f"shutdown /s /t {mins * 60}", shell=True)
-            self._notify(f"Выключение через {mins} мин")
-        except Exception:
-            self._notify("Укажи число минут > 0")
-
-    def cancel_shutdown_timer(self):
-        subprocess.Popen("shutdown /a", shell=True)
-        self._notify("Таймер отменён")
-
-    def _on_note_change(self, _event=None):
-        if self._note_save_job is not None:
-            try: self.after_cancel(self._note_save_job)
-            except Exception: pass
-        self._note_save_job = self.after(700, self._save_note_now)
-
-    def _save_note_now(self):
-        self._note_save_job = None
-        self.data["note"] = self.note_text.get("1.0", "end-1c")
-        self._save_data()
-
-    def _on_close(self):
-        try:
-            self.data["clipboard_history"] = self.clipboard_history[:30]
-            self._save_data()
-            if self._note_save_job is not None:
-                self._save_note_now()
-            if self._hotkey_handle is not None:
-                keyboard.remove_hotkey(self._hotkey_handle)
-            for handle in self._button_hotkey_handles:
-                try:
-                    keyboard.remove_hotkey(handle)
-                except Exception:
-                    pass
-        except Exception:
-            pass
-        self.destroy()
-
-
-def main():
-    app = NexusDeckCTk()
-    app.mainloop()
-
-
-if __name__ == "__main__":
-    _ensure_user_install()
-    main()
+))
