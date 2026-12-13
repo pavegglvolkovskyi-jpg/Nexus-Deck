@@ -1792,5 +1792,3 @@ try {
         if self.is_visible and self.current_page == "monitor":
             self._update_metrics_once()
         self.after(1000, self._update_metrics_loop)
-
-))
