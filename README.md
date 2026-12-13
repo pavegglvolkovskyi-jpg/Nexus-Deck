@@ -5,17 +5,15 @@
 ## Features
 - Modern desktop interface
 - Easy-to-use application
-- Standalone Windows executable
+- Portable Windows application package
+- Built-in GitHub update checker that downloads and safely replaces the complete application folder
 
 ## Download
-[Download Nexus Deck for Windows](https://github.com/pavegglvolkovskyi-jpg/Nexus-Deck/releases/download/v1.0.0/Nexus.Deck.exe) or visit the [Releases](https://github.com/pavegglvolkovskyi-jpg/Nexus-Deck/releases) page for other versions.
-
-## System requirements
-- Windows 10 or Windows 11
-- 64-bit Windows (x64)
+[Download Nexus Deck 1.3.9 for Windows (ZIP)](https://github.com/pavegglvolkovskyi-jpg/Nexus-Deck/releases/download/v1.3.9/Nexus.Deck-1.3.9.zip) or visit the [Releases](https://github.com/pavegglvolkovskyi-jpg/Nexus-Deck/releases) page for other versions.
 
 ## Installation
-1. Download `Nexus.Deck.exe`.
-2. Run the downloaded application.
+1. Download the ZIP package.
+2. Extract the entire ZIP archive into a folder.
+3. Run `Nexus.Deck.exe` from the extracted folder.
 
-**Platform:** Windows · **Architecture:** x64 · **Format:** EXE
+**Platform:** Windows 10/11 · **Architecture:** x64 · **Format:** ZIP (portable app)
